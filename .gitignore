@@ -34,3 +34,6 @@ github
 .env*.local
 .env
 .husky
+
+# AI Tools
+graphify-out/
