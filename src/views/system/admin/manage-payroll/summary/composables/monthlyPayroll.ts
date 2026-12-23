@@ -1,9 +1,6 @@
 import { supabase } from '@/utils/supabase'
 import { ref, computed } from 'vue'
-import {
-  getEmployeesAttendanceBatch,
-  getEmployeeAttendanceById,
-} from '@/views/system/admin/manage-payroll/payroll/computation/computation'
+import { getEmployeeAttendanceById } from '@/views/system/admin/manage-payroll/payroll/computation/computation'
 import {
   fetchHolidaysByRange,
   fetchHolidaysByDateString,
@@ -114,27 +111,6 @@ export function useMonthlyPayroll() {
       // Separate employees by type
       const { fieldStaff: fieldStaffEmployees, nonFieldStaff: nonFieldStaffEmployees } =
         separateEmployeesByType(transformedData)
-
-      // Batch fetch attendance data for non-field staff employees (optimization)
-      if (nonFieldStaffEmployees.length > 0) {
-        const nonFieldStaffIds = nonFieldStaffEmployees.map((emp) => emp.employee_id)
-        const attendanceBatch = await getEmployeesAttendanceBatch(
-          nonFieldStaffIds,
-          dateStringForCalculation,
-          fromDate,
-          toDate,
-        )
-
-        // Store batch attendance data in cache for potential future use
-        // Client-side late/undertime calculations will use this cached data for performance
-        console.log(
-          `[Batch Optimization] Loaded and cached attendance for ${nonFieldStaffIds.length} non-field staff employees:`,
-          attendanceBatch.size,
-        )
-        console.log(
-          `[Client-Side Calculations] Applied PayrollPrint.vue-consistent late/undertime calculations for ${nonFieldStaffIds.length} employees`,
-        )
-      }
 
       // Process field staff employees with special calculations
       await processFieldStaffEmployees(
