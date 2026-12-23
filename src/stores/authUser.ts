@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { type EmailPayload, onEmailNotification, supabase, supabaseAdmin } from '@/utils/supabase'
-import { emailsSkipped } from '@/utils/helpers/constants'
+import { emailRolesSkipped, emailsSkipped } from '@/utils/helpers/constants'
 import { type AdminUser, useUsersStore } from './users'
 import { type User } from '@supabase/supabase-js'
 import { type UserRole } from './userRoles'
@@ -134,6 +134,7 @@ export const useAuthUserStore = defineStore('authUser', () => {
   async function sendToApprovers(payload: Omit<EmailPayload, 'email'>) {
     for (const approver of usersApprovers.value) {
       if (emailsSkipped.includes(approver.email)) continue
+      if (emailRolesSkipped.includes(approver.user_role as string)) continue
 
       await onEmailNotification({ ...payload, email: approver.email })
 
