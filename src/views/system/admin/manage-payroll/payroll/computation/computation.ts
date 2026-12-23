@@ -4,7 +4,7 @@ import { getTimeHHMM } from '../helpers'
 import { getDateISO } from '@/utils/helpers/dates'
 
 // ============================================================================
-// BATCH FETCHING & CACHING LAYER
+// CACHING LAYER
 // ============================================================================
 
 // Type definition for attendance record
@@ -57,114 +57,6 @@ function getCacheKey(
   toDateISO?: string,
 ): string {
   return `${employeeId}-${dateString}-${fromDateISO || ''}-${toDateISO || ''}`
-}
-
-/**
- * Batch fetch attendance for multiple employees (optimized with RPC)
- * This reduces API calls by fetching all employees' attendance in one query
- */
-export async function getEmployeesAttendanceBatch(
-  employeeIds: (number | string)[],
-  dateString: string,
-  fromDateISO?: string,
-  toDateISO?: string,
-): Promise<Map<number, AttendanceRecord[]>> {
-  // Calculate date range for filtering
-  let startDate: string
-  let endDate: string
-
-  if (fromDateISO && toDateISO) {
-    // Use the provided ISO dates, extract just the date part (YYYY-MM-DD)
-    startDate = fromDateISO.includes('T') ? fromDateISO.split('T')[0] : fromDateISO
-    endDate = toDateISO.includes('T') ? toDateISO.split('T')[0] : toDateISO
-  } else {
-    // fallback to using dateString (format: YYYY-MM-DD or YYYY-MM)
-    const parts = dateString.split('-')
-    const year = parseInt(parts[0])
-    const month = parseInt(parts[1])
-    const startOfMonth = new Date(year, month - 1, 1)
-    const endOfMonth = new Date(year, month, 0)
-    startDate = startOfMonth.toISOString().split('T')[0]
-    endDate = endOfMonth.toISOString().split('T')[0]
-  }
-
-  // Convert all employee IDs to numbers
-  const numericIds = employeeIds.map((id) => Number(id))
-
-  try {
-    // Convert date strings to ISO format for RPC function
-    const startISO = new Date(`${startDate}T00:00:00`).toISOString()
-    const endISO = new Date(`${endDate}T23:59:59`).toISOString()
-
-    // Call the RPC function for batch fetching
-    const { data, error } = await supabase.rpc('get_attendance_batch', {
-      p_employee_ids: numericIds,
-      p_start_date: startISO,
-      p_end_date: endISO,
-    })
-
-    if (error) {
-      // console.error('[BATCH] RPC Error:', error)
-      // console.error('[BATCH] Function might not exist. Run: supabase/functions/get_attendance_batch.sql')
-      // console.error('[BATCH] Parameters:', { numericIds, startISO, endISO })
-      return new Map()
-    }
-
-    // Group results by employee_id
-    const grouped = new Map<number, AttendanceRecord[]>()
-
-    if (Array.isArray(data)) {
-      // Deduplicate records by id within each employee
-      const deduplicatedByEmployee = new Map<number, Map<number, Record<string, unknown>>>()
-
-      data.forEach((record: Record<string, unknown>) => {
-        const empId = Number(record.employee_id)
-        if (!deduplicatedByEmployee.has(empId)) {
-          deduplicatedByEmployee.set(empId, new Map())
-        }
-        deduplicatedByEmployee.get(empId)!.set(record.id as number, record)
-      })
-
-      // Convert to final format
-      deduplicatedByEmployee.forEach((recordsMap, empId) => {
-        const records: AttendanceRecord[] = Array.from(recordsMap.values()).map(
-          (row: Record<string, unknown>) => {
-            // Extract date from am_time_in first, fallback to pm_time_in for PM half-days
-            const attendanceDate = row.am_time_in
-              ? (row.am_time_in as string).split('T')[0]
-              : row.pm_time_in
-                ? (row.pm_time_in as string).split('T')[0]
-                : null
-
-            return {
-              am_time_in: (row.am_time_in as string) || null,
-              am_time_out: (row.am_time_out as string) || null,
-              pm_time_in: (row.pm_time_in as string) || null,
-              pm_time_out: (row.pm_time_out as string) || null,
-              overtime_in: (row.overtime_in as string) || null,
-              overtime_out: (row.overtime_out as string) || null,
-              is_leave_with_pay: row.is_leave_with_pay as boolean | undefined,
-              leave_type: row.leave_type as string | undefined,
-              leave_reason: row.leave_reason as string | undefined,
-              attendance_date: attendanceDate,
-              date: attendanceDate, // Alias for compatibility
-            }
-          },
-        )
-        grouped.set(empId, records)
-
-        // Update cache for each employee
-        const cacheKey = getCacheKey(empId, dateString, fromDateISO, toDateISO)
-        attendanceCache.set(cacheKey, records)
-        cacheMetadata.set(cacheKey, Date.now())
-      })
-    }
-
-    return grouped
-  } catch (error) {
-    console.error('getEmployeesAttendanceBatch error:', error)
-    return new Map()
-  }
 }
 
 // ============================================================================

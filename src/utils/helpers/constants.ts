@@ -39,3 +39,6 @@ export const requestStatusColors = {
 
 // 👉 // List of emails to skip for notifications
 export const emailsSkipped = ['centmarde@gmail.com']
+
+// Approver roles that temporarily receive no email; empty the list to re-enable
+export const emailRolesSkipped = ['Administrator']

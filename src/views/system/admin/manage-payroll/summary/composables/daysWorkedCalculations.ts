@@ -40,8 +40,7 @@ export async function countActualAttendanceOnRegularHolidays(
 
     attendances.forEach((attendance) => {
       // Get the attendance date for Regular Holiday checking
-      const attendanceDate =
-        attendance.am_time_in?.split('T')[0] || attendance.pm_time_in?.split('T')[0] || ''
+      const attendanceDate = attendance.attendance_date || ''
 
       // Check if this date is a Regular Holiday
       const isRegularHoliday = holidays.some(
@@ -120,7 +119,7 @@ export async function calculateDaysWorked(
 
     let employeePresentDays = 0
 
-    // Track which dates are regular holidays for exclusion from regular attendance counting
+    // Regular Holiday dates, where any worked attendance counts as a full day
     const regularHolidayDates = new Set(
       holidays.filter((h) => h.type?.toUpperCase().includes('RH')).map((h) => h.holiday_at),
     )
@@ -128,13 +127,7 @@ export async function calculateDaysWorked(
     // Use the same logic as payrollComputation.ts
     attendances.forEach((attendance) => {
       // Get the attendance date for Regular Holiday checking
-      const attendanceDate =
-        attendance.am_time_in?.split('T')[0] || attendance.pm_time_in?.split('T')[0] || ''
-
-      // Skip counting attendance on Regular Holidays since we already counted them above
-      if (regularHolidayDates.has(attendanceDate)) {
-        return
-      }
+      const attendanceDate = attendance.attendance_date || ''
 
       // Check if both AM time-in and time-out are present and not empty strings
       const hasAmData =
@@ -154,8 +147,12 @@ export async function calculateDaysWorked(
         attendance.pm_time_out !== undefined &&
         attendance.pm_time_out !== ''
 
+      // Worked Regular Holiday: any attendance is a full base day (holidays_pay only adds the premium)
+      if (regularHolidayDates.has(attendanceDate) && (hasAmData || hasPmData)) {
+        employeePresentDays += 1
+      }
       // Full day: both AM and PM data are available
-      if (hasAmData && hasPmData) {
+      else if (hasAmData && hasPmData) {
         employeePresentDays += 1
       }
       // Half day: only AM data or only PM data is available
@@ -224,21 +221,7 @@ export async function calculateDaysWorkedForAdminByAmOnly(
 
     let employeePresentDays = 0
 
-    // Track which dates are regular holidays for exclusion from regular attendance counting
-    const regularHolidayDates = new Set(
-      holidays.filter((h) => h.type?.toUpperCase().includes('RH')).map((h) => h.holiday_at),
-    )
-
     attendances.forEach((attendance) => {
-      // Get the attendance date for Regular Holiday checking
-      const attendanceDate =
-        attendance.am_time_in?.split('T')[0] || attendance.pm_time_in?.split('T')[0] || ''
-
-      // Skip counting attendance on Regular Holidays since we already counted them above
-      if (regularHolidayDates.has(attendanceDate)) {
-        return
-      }
-
       const hasAmTimeIn =
         attendance.am_time_in !== null &&
         attendance.am_time_in !== undefined &&

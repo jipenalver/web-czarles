@@ -189,7 +189,12 @@ export const getTotalMinutesForMonth = async (
     // If custom date range is provided, pass it to the query function
     const attendances =
       employeeId === 55
-        ? await getEmployeeAttendanceForEmployee55(employeeId, dateStringForQuery)
+        ? await getEmployeeAttendanceForEmployee55(
+            employeeId,
+            dateStringForQuery,
+            fromDateISO,
+            toDateISO,
+          )
         : await getEmployeeAttendanceById(employeeId, dateStringForQuery, fromDateISO, toDateISO)
 
     // console.log(`[getTotalMinutesForMonth] Debug info:`, {
@@ -252,7 +257,12 @@ export const getPaidLeaveDaysForMonth = async (
     // Use special function for employee 55, regular function for others
     const attendancesResult =
       employeeId === 55
-        ? await getEmployeeAttendanceForEmployee55(employeeId, dateStringForQuery)
+        ? await getEmployeeAttendanceForEmployee55(
+            employeeId,
+            dateStringForQuery,
+            fromDateISO,
+            toDateISO,
+          )
         : await getEmployeeAttendanceById(employeeId, dateStringForQuery, fromDateISO, toDateISO)
     const attendances: AttendanceRecord[] = attendancesResult || []
 
